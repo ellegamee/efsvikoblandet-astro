@@ -1,44 +1,39 @@
 {
   "seo": {
-    "title": "TinaCMS + Astro",
-    "description": "Welcome to my website!",
-    "siteOwner": "TinaCMS",
+    "title": "EFS på Vikbolandet",
+    "description": "Gemenskap, bibelhelgar och verksamhet för alla åldrar på Vikbolandet.",
+    "siteOwner": "EFS på Vikbolandet",
     "logo": "/orange-llama.svg"
   },
   "nav": [
     {
-      "title": "Home",
+      "title": "Start",
       "link": "/"
     },
     {
-      "title": "Blog",
+      "title": "Verksamhet",
+      "link": "/verksamhet"
+    },
+    {
+      "title": "Missionsföreningen",
+      "link": "/missionsforeningen"
+    },
+    {
+      "title": "Mission",
+      "link": "/mission"
+    },
+    {
+      "title": "Kalender",
+      "link": "/kalender"
+    },
+    {
+      "title": "Nyhetsbrev",
       "link": "/blog"
     },
     {
-      "title": "About",
-      "link": "/about"
+      "title": "Kontakt",
+      "link": "/kontakt"
     }
   ],
-  "contactLinks": [
-    {
-      "title": "X",
-      "link": "https://x.com/tinacms",
-      "icon": "tabler:brand-x"
-    },
-    {
-      "title": "Docs",
-      "link": "https://tina.io/docs",
-      "icon": "tabler:book-2"
-    },
-    {
-      "title": "GitHub",
-      "link": "https://github.com/tinacms/tinacms",
-      "icon": "tabler:brand-github"
-    },
-    {
-      "title": "Discord",
-      "link": "https://tina.io/discord",
-      "icon": "tabler:brand-discord"
-    }
-  ]
+  "contactLinks": []
 }
