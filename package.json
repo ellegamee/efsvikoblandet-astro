@@ -1,0 +1,61 @@
+{
+  "name": "astro-tina-starter",
+  "type": "module",
+  "version": "0.0.1",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "notes": "The astro-dev supervisor daemon (web_extra_daemons, .ddev/config.yaml) owns the dev server while ddev is up; it starts automatically with ddev start/restart. npm run dev restarts it; npm run build and dev-backend stop it first (port 9000) and bring it back afterwards. Watch its logs with ddev logs -f -s web. Raw command in the dev script echo below.",
+    "dev": "supervisorctl restart webextradaemons:astro-dev && echo 'Dev server restarted. Follow logs with: ddev logs -f -s web'",
+    "dev-backend": "supervisorctl stop webextradaemons:astro-dev || true; TINA_PUBLIC_IS_LOCAL=false tinacms dev -c 'astro dev --host 0.0.0.0'; supervisorctl start webextradaemons:astro-dev || true",
+    "build": "supervisorctl stop webextradaemons:astro-dev || true; tinacms build --local --skip-cloud-checks && astro build; ec=$?; (supervisorctl start webextradaemons:astro-dev || true); exit $ec",
+    "build:local": "tinacms build --local --skip-cloud-checks -c \"astro build\"",
+    "build:search": "tinacms search-index",
+    "preview": "astro preview",
+    "test": "vitest run",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^13.7.0",
+    "@astrojs/mdx": "^6.0.2",
+    "@astrojs/netlify": "^7.0.13",
+    "@astrojs/node": "^10.1.4",
+    "@astrojs/rss": "^4.0.18",
+    "@astrojs/sitemap": "^3.7.3",
+    "@astrojs/vercel": "^10.0.8",
+    "@fontsource-variable/inter": "^5.2.8",
+    "@iconify-json/tabler": "^1.2.35",
+    "@tailwindcss/typography": "^0.5.19",
+    "@tailwindcss/vite": "^4.3.0",
+    "@tinacms/astro": "^0.8.0",
+    "@tinacms/datalayer": "^2.0.30",
+    "@tinacms/search": "^1.2.26",
+    "astro": "^6.4.4",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.2.1",
+    "mongodb-level": "^0.0.4",
+    "astro-icon": "^1.1.5",
+    "tinacms-authjs": "latest",
+    "tinacms-gitprovider-github": "^4.1.17",
+    "clsx": "^2.1.1",
+    "sharp": "^0.34.5",
+    "tailwind-merge": "^3.6.0",
+    "tailwind-variants": "^3.2.2",
+    "tailwindcss": "^4.3.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.9",
+    "@tinacms/cli": "^4.0.4",
+    "@types/node": "^25.9.1",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "tinacms": "^3.15.0",
+    "tsx": "^4.23.13",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "vite": "^7.3.2"
+  }
+}
