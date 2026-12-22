@@ -21,6 +21,7 @@ migrated (decision log).
 """
 from __future__ import annotations
 
+import html as html_mod
 import json
 import os
 import re
@@ -97,7 +98,8 @@ def wp_posts_rows_from_sql(sql: str) -> list[WpRow]:
 # Gutenberg parsing
 # ---------------------------------------------------------------------------
 
-BLOCK_RE = re.compile(r"<!--\s*(/?)wp:([a-z0-9\-/_]+)\s*(\{[^}]*\})?\s*-->")
+# attrs-gruppen tillåter kapslade objekt: {"layout":{"type":"flex"}}
+BLOCK_RE = re.compile(r"<!--\s*(/?)wp:([a-z0-9\-/_]+)\s*(\{[\s\S]*?\})?\s*-->")
 
 
 class GBlock:
@@ -162,6 +164,8 @@ HEADING_MARKS = {1: "#", 2: "##", 3: "###", 4: "####", 5: "####", 6: "#####"}
 
 
 def html_to_markdown(html: str) -> str:
+    # dekodad HTML-entities (&lt;/div&gt; med mera) innan konverteringen
+    html = html_mod.unescape(html)
     md = re.sub(r"<script[\s\S]*?</script>", "", html)
     md = re.sub(r"<br\s*/?>", "\n", md)
     md = re.sub(r"</p>\s*<p[^>]*>", "\n\n", md)
@@ -234,93 +238,121 @@ class Exporter:
             shutil.copyfile(src, dst)
 
     # --- page mapping ----------------------------------------------------
+    WRAPPERS = ("buttons", "button", "column", "group", "row", "stack")
+
     def map_blocks(self, page: WpRow) -> list[dict]:
         content = page[COL_CONTENT].replace(UPLOADS_URL_PREFIX, UPLOADS_LOCAL_PREFIX)
         out: list[dict] = []
         for gb in parse_gutenberg(content):
-            html = gb.html.strip()
-            name = gb.name
-            if name == "spacer":
-                continue
-            if not html and gb.attrs.get("url") is None:
-                continue
-            if name in ("paragraph", "heading", "list", "quote", "table"):
-                md = html_to_markdown(html)
-                if md:
-                    out.append({"_template": "content", "background": "light", "body": md})
-            elif name == "html":
-                if "bibeln.se" in html:
-                    out.append({"_template": "bibelord", "background": "light", "heading": "Dagens bibelord"})
-                elif md := html_to_markdown(html):
-                    out.append({"_template": "content", "background": "light", "body": md})
-                elif html:
-                    # iframes/scripts kan inte översättas — behåll rå HTML (Markdown tillWAterinline HTML)
-                    out.append({"_template": "content", "background": "light", "body": html})
-            elif name == "cover":
-                url = gb.attrs.get("url") or (re.search(r'src="([^"]+)"', html) or type("M", (), {"group": lambda s, g: ""})()).group(1)
-                h1 = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S)
-                ptag = re.search(r"<p[^>]*>(.*?)</p>", html, re.S)
-                hero: dict = {
-                    "_template": "hero",
-                    "background": "navy",
-                    "headline": strip_tags(h1.group(1)) if h1 else (page[COL_TITLE] or "Välkommen"),
-                    "tagline": strip_tags(ptag.group(1)) if ptag else "",
-                    "starfield": False,
-                }
-                if url:
-                    hero["image"] = {"src": url, "alt": page[COL_TITLE] or ""}
-                out.append(hero)
-            elif name == "columns":
-                img_urls = collect_upload_paths(html)[:3]
-                links = re.findall(r"<a[^>]*href=\"([^\"]+)\"", html)
-                alts = re.findall(r"<img[^>]*alt=\"([^\"]*)\"", html)
-                if len(img_urls) >= 2 and links:
-                    items = []
-                    for i, u in enumerate(img_urls):
-                        items.append({
-                            "image": u,
-                            "alt": alts[i] if i < len(alts) else "",
-                            "title": alts[i] or (links[i].rsplit("/", 1)[-1] if i < len(links) else "Läs mer"),
-                            "link": links[i] if i < len(links) else "#",
-                        })
-                    out.append({"_template": "linkcard", "background": "light", "heading": "", "items": items})
-                else:
-                    md = html_to_markdown(html)
-                    if md:
-                        out.append({"_template": "content", "background": "light", "body": md})
-            elif name == "image":
-                m = re.search(r'src="([^"]+)"', html)
-                if m:
-                    link = re.search(r'href="([^"]+)"', html)
-                    out.append({
-                        "_template": "linkcard",
-                        "background": "light",
-                        "heading": "",
-                        "items": [{
-                            "image": m.group(1),
-                            "alt": "",
-                            "title": page[COL_TITLE] or "",
-                            "link": link.group(1) if link else "#",
-                        }],
+            out.extend(self.map_one(page, gb))
+        return out
+
+    def map_one(self, page: WpRow, gb: "GBlock") -> list[dict]:
+        """Mappa ett Gutenberg-block (rekursivt för wrappers) till Tina-block."""
+        html = gb.html.strip()
+        name = gb.name
+        if name == "spacer":
+            return []
+        if not html and not gb.children and gb.attrs.get("url") is None:
+            return []
+        out: list[dict] = []
+        if name in ("paragraph", "heading", "list", "quote", "table"):
+            md = html_to_markdown(html)
+            if md:
+                out.append({"_template": "content", "background": "light", "body": md})
+        elif name == "html":
+            if "bibeln.se" in html:
+                out.append({"_template": "bibelord", "background": "light", "heading": "Dagens bibelord"})
+            elif md := html_to_markdown(html):
+                out.append({"_template": "content", "background": "light", "body": md})
+            elif html and strip_tags(html) == "":
+                # rå markup utan synlig text (iframes/script) — behålls som HTML
+                out.append({"_template": "content", "background": "light", "body": html})
+        elif name == "cover":
+            url = gb.attrs.get("url") or (re.search(r'src="([^"]+)"', html) or type("M", (), {"group": lambda s, g: ""})()).group(1)
+            h1 = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S)
+            ptag = re.search(r"<p[^>]*>(.*?)</p>", html, re.S)
+            hero: dict = {
+                "_template": "hero",
+                "background": "navy",
+                "headline": strip_tags(h1.group(1)) if h1 else (page[COL_TITLE] or "Välkommen"),
+                "tagline": strip_tags(ptag.group(1)) if ptag else "",
+                "starfield": False,
+            }
+            if url:
+                hero["image"] = {"src": url, "alt": page[COL_TITLE] or ""}
+            out.append(hero)
+        elif name == "columns":
+            img_urls = collect_upload_paths(html)[:3]
+            links = re.findall(r"<a[^>]*href=\"([^\"]+)\"", html)
+            alts = re.findall(r"<img[^>]*alt=\"([^\"]*)\"", html)
+            if len(img_urls) >= 2 and links:
+                items = []
+                for i, u in enumerate(img_urls):
+                    items.append({
+                        "image": u,
+                        "alt": alts[i] if i < len(alts) else "",
+                        "title": alts[i] or (links[i].rsplit("/", 1)[-1] if i < len(links) else "Läs mer"),
+                        "link": links[i] if i < len(links) else "#",
                     })
-            elif name == "shortcode":
-                cal = re.search(r"\[calendar[^]]*id=\"?(\d+)", html)
-                if cal or "kalender.efsvikbolandet.se" in html or re.search(r"<iframe", html):
-                    out.append({
-                        "_template": "calendar",
-                        "background": "light",
-                        "heading": "På gång",
-                        "icalUrl": self.ical_url,
-                    })
-                    report(f"  [kalender] shortcode id {cal.group(1) if cal else '?'} i {page[COL_SLUG]} — icalUrl sätts från wp_options")
-                else:
-                    report(f"  [shortcode okänd] {html[:80]!r} i {page[COL_SLUG]}")
+                out.append({"_template": "linkcard", "background": "light", "heading": "", "items": items})
+            elif gb.children:
+                # varje WP-kolumn mappas separat (t ex kontaktkort på /kontakt)
+                for child in gb.children:
+                    out.extend(self.map_one(page, child))
             else:
-                # Generös fallback: allt annat -> Content (html_to_markdown)
-                report(f"  [omappat block: {name}] i {page[COL_SLUG]} -> Content")
                 md = html_to_markdown(html)
                 if md:
                     out.append({"_template": "content", "background": "light", "body": md})
+        elif name == "image":
+            m = re.search(r'src="([^"]+)"', html)
+            if m:
+                link = re.search(r'href="([^"]+)"', html)
+                out.append({
+                    "_template": "linkcard",
+                    "background": "light",
+                    "heading": "",
+                    "items": [{
+                        "image": m.group(1),
+                        "alt": "",
+                        "title": page[COL_TITLE] or "",
+                        "link": link.group(1) if link else "#",
+                    }],
+                })
+        elif name in ("buttons", "button"):
+            # knappar -> ett enda content-block med [text](länk) per knapp
+            pairs = []
+            for href, label in re.findall(r'<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', html, flags=re.S):
+                text = strip_tags(html_mod.unescape(label))
+                if href and text and href != text:
+                    pairs.append(f"[{text}]({href})")
+            if pairs:
+                out.append({"_template": "content", "background": "light", "body": "\n".join(pairs)})
+        elif name in ("column", "group", "row", "stack"):
+            for child in gb.children:
+                out.extend(self.map_one(page, child))
+            # synligt textinnehåll i wrapperns egen markup tar vi också med
+            md = html_to_markdown(html)
+            if md:
+                out.append({"_template": "content", "background": "light", "body": md})
+        elif name == "shortcode":
+            cal = re.search(r"\[calendar[^]]*id=\"?(\d+)", html)
+            if cal or "kalender.efsvikbolandet.se" in html or re.search(r"<iframe", html):
+                out.append({
+                    "_template": "calendar",
+                    "background": "light",
+                    "heading": "På gång",
+                    "icalUrl": self.ical_url,
+                })
+                report(f"  [kalender] shortcode id {cal.group(1) if cal else '?'} i {page[COL_SLUG]} — icalUrl sätts från wp_options")
+            else:
+                report(f"  [shortcode okänd] {html[:80]!r} i {page[COL_SLUG]}")
+        elif html:
+            # Generös fallback: allt annat -> Content (markdown)
+            report(f"  [omappat block: {name}] i {page[COL_SLUG]} -> Content")
+            md = html_to_markdown(html)
+            if md:
+                out.append({"_template": "content", "background": "light", "body": md})
         return out
 
 
@@ -358,16 +390,22 @@ def export_blog_post(ex: Exporter, row: WpRow) -> tuple[str, str, list[str]]:
         pdf_path = next(iter(collect_upload_paths(content)), None)
         if pdf_path and not pdf_path.lower().endswith(".pdf"):
             pdf_path = None
-    if pdf_path:
-        body = f"Ladda ner nyhetsbrevet: [{row[COL_TITLE] or 'Nyhetsbrev'}]({pdf_path})"
-    else:
+    if not pdf_path:
         body = strip_tags(row[COL_EXCERPT]) or "Nyhetsbrevet publiceras nedan som nedladdningsbar fil i den gamla sajten."
         report(f"  [nyhetsbrev saknar pdf] {row[COL_SLUG]}")
+    elif pdf_path.lower().endswith(".pdf"):
+        # PDF:n renderas som inbäddad förhandsvisning av BlogBody-listingen;
+        # body behåller en klickbar länk för nedladdning/utskrift.
+        body = f"[Ladda ner {row[COL_TITLE] or 'Nyhetsbrev'}]({pdf_path})"
+    else:
+        body = strip_tags(row[COL_EXCERPT]) or ""
     meta = {
         "title": row[COL_TITLE],
         "pubDate": row[COL_DATE].replace(" ", "T")[:19] + ".000Z",
         "description": strip_tags(row[COL_EXCERPT]) or f"Nyhetsbrev {row[COL_DATE][:7]}",
     }
+    if pdf_path:
+        meta["pdf"] = pdf_path
     path = os.path.join(REPO, "src", "content", "blog", f"{row[COL_SLUG]}.mdx")
     uploads = collect_upload_paths(body)
     return path, frontmatter(meta) + body + "\n", uploads

@@ -85,6 +85,40 @@ class Mapping(unittest.TestCase):
         self.assertEqual(blocks[0]["_template"], "calendar")
         self.assertEqual(blocks[0]["icalUrl"], "")
 
+    def _run(self, content: str) -> list[dict]:
+        page = ["0", "1", "2024-01-05", "", content.replace(export_wp.UPLOADS_URL_PREFIX, export_wp.UPLOADS_LOCAL_PREFIX), "T", "", "publish", "o", "c", "", "slug"] + [""] * 10
+        export_wp.REPORT_LINES.clear()
+        return self.ex.map_blocks(page)
+
+    def test_kalender_buttons_not_junk(self) -> None:
+        content = (
+            '<!-- wp:buttons -->\n<div class="wp-block-buttons">'
+            '<div class="wp-block-button"><a href="/a">Lägg till i Google Kalender</a></div>'
+            '<div class="wp-block-button"><a href="/b">Lägg till i Apple Kalender</a></div>'
+            '</div>\n<!-- /wp:buttons -->\n<!-- wp:shortcode -->\n[calendar id="9898"]\n<!-- /wp:shortcode -->'
+        )
+        blocks = self._run(content)
+        bodies = [b.get("body", "") for b in blocks]
+        self.assertTrue(all("</div" not in x for x in bodies), bodies)
+        self.assertEqual(sum(1 for b in blocks if b["_template"] == "calendar"), 1)
+        buttons_block = next(b for b in blocks if "Google Kalender" in b.get("body", ""))
+        self.assertIn("[Lägg till i Google Kalender](/a)", buttons_block["body"])
+        self.assertIn("[Lägg till i Apple Kalender](/b)", buttons_block["body"])
+
+    def test_kontakt_columns_children(self) -> None:
+        col = (
+            '<!-- wp:columns -->\n<div class="wp-block-columns">'
+            '<!-- wp:column -->\n<div><h3>Ordförande</h3><p>Anders Högberg b_anders.hogberg@telia.com 073-440 83 66</p></div>\n<!-- /wp:column -->'
+            '<!-- wp:column -->\n<div><h3>Kassör</h3><p>Håkan Carlsson 072-370 09 11</p></div>\n<!-- /wp:column -->'
+            '</div>\n<!-- /wp:columns -->'
+        )
+        blocks = self._run(col)
+        texts = [b.get("body", "") for b in blocks if b["_template"] == "content"]
+        self.assertIn("### Ordförande", "\n".join(texts))
+        self.assertIn("Anders Högberg", "\n".join(texts))
+        self.assertIn("Håkan Carlsson", "\n".join(texts))
+        self.assertFalse(all("&lt;" in t for t in texts))  # ingen escape-leak
+
     def test_urls_rewritten(self) -> None:
         page = ["0", "1", "2024-01-05", "", '<!-- wp:paragraph -->\n<p>Bild <img src="https://efsvikbolandet.se/wp-content/uploads/2024/01/bild.jpg"></p>\n<!-- /wp:paragraph -->', "T", "", "publish", "o", "c", "", "slug"] + [""] * 10
         blocks = self.ex.map_blocks(page)

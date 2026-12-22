@@ -62,3 +62,4 @@ dist
 # Backend deployment env (cloned stack lives in a docker volume)
 backend/.env
 updraft/
+__pycache__/
