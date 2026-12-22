@@ -1,7 +1,8 @@
 ---
-// Calendar block. Renders a compact month grid + upcoming events, fetched
-// client-side from a Google Calendar .ics feed (vanilla island, no React).
-// Falls back to message when no feed/URL or fetch fails.
+// Calendar block. Fetches the Google Calendar .ics feed at BUILD time
+// (Google sends no CORS headers, so client-side fetch would always fail),
+// parses events and renders the coming month grid + event list as static
+// HTML. Content updates on next deploy/rebuild.
 import Section from '../ui/Section.astro';
 import { tinaField } from '@tinacms/astro/tina-field';
 import type { PageBlock } from '../../lib/data';
@@ -10,156 +11,133 @@ type CalendarData = Extract<PageBlock, Record<string, any> & { __typename: 'Page
 
 interface Props { data: CalendarData }
 
+interface IcsEvent {
+  start: Date;
+  allDay: boolean;
+  summary: string;
+  location: string;
+}
+
+function unfold(ics: string): string[] {
+  return ics.replace(/\r\n/g, '\n').replace(/\n /g, '').split('\n');
+}
+
+function icsDate(value: string): { date: Date; allDay: boolean } | null {
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)/.exec(value);
+  if (m) {
+    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])));
+    // DTSTART utan Z och utan TZID är lokaltid; Google exporterar sw-tid med Z.
+    return { date: d, allDay: false };
+  }
+  const d = /^(\d{4})(\d{2})(\d{2})$/.exec(value);
+  if (d) return { date: new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]))), allDay: true };
+  return null;
+}
+
+function parseIcs(ics: string): IcsEvent[] {
+  const events: IcsEvent[] = [];
+  let summary = '', start: string | null = null, location = '';
+  for (const line of unfold(ics)) {
+    if (line.startsWith('BEGIN:VEVENT')) {
+      summary = ''; start = null; location = '';
+    } else if (line.startsWith('END:VEVENT')) {
+      const parsed = start ? icsDate(start) : null;
+      if (parsed) events.push({ start: parsed.date, allDay: parsed.allDay, summary: summary || '(ingen rubrik)', location });
+    } else if (line.startsWith('DTSTART:')) start = line.slice(8);
+    else if (line.startsWith('SUMMARY:')) summary = line.slice(8);
+    else if (line.startsWith('LOCATION:')) location = line.slice(9);
+  }
+  return events.filter((e) => e.start >= new Date()).sort((a, b) => a.start.getTime() - b.start.getTime()).slice(0, 25);
+}
+
 const { data } = Astro.props;
 const variant = (data as Record<string, any>).background === 'navy' ? 'navy' : 'default';
+
+let events: IcsEvent[] = [];
+let fetchNote = '';
+if (data.icalUrl) {
+  try {
+    const res = await fetch(data.icalUrl, { cache: 'no-store' });
+    if (!res.ok) throw new Error(String(res.status));
+    events = parseIcs(await res.text());
+  } catch (err) {
+    fetchNote = 'Kalenderflödet kunde inte hämtas vid senaste bygg. Försök igen efter nästa uppdatering.';
+  }
+} else {
+  fetchNote = 'Ingen kalenderflöde är kopplad till blocket ännu.';
+}
+
+// Visa den första månaden som har händelser (fallback: idag)
+// Google exporterar alla tider i UTC (Z); formatera alltid till svensk tid.
+const zone = 'Europe/Stockholm';
+const fmtDay = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short', timeZone: zone });
+const fmtTime = new Intl.DateTimeFormat('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: zone });
+const fmtWeekday = new Intl.DateTimeFormat('sv-SE', { weekday: 'short', timeZone: zone });
+const localIso = (d: Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const firstMonth = events.length > 0
+  ? { y: Number(events[0].start.toISOString().slice(0, 4)), m: Number(events[0].start.toISOString().slice(5, 7)) }
+  : { y: new Date().getFullYear(), m: new Date().getMonth() + 1 };
+const gridStart = new Date(Date.UTC(firstMonth.y, firstMonth.m - 1, 1));
+gridStart.setUTCDate(gridStart.getUTCDate() - ((gridStart.getUTCDay() + 6) % 7));
+const gridCells = Array.from({ length: 42 }, (_, i) => {
+  const d = new Date(gridStart);
+  d.setUTCDate(gridStart.getUTCDate() + i);
+  return d;
+});
+const eventDays = new Set(events.map((e) => localIso(e.start)));
+const weekdayFmt = new Intl.DateTimeFormat('sv-SE', { weekday: 'short', timeZone: 'UTC' });
+const weekdayHeaders = [0, 1, 2, 3, 4, 5, 6].map((i) => weekdayFmt.format(new Date(Date.UTC(2024, 4, 13 + i))));
+const eventLabel = (e: IcsEvent) => {
+  const day = fmtWeekday.format(e.start).toLowerCase();
+  const when = e.allDay ? fmtDay.format(e.start) : `${fmtDay.format(e.start)} kl ${fmtTime.format(e.start)}`;
+  return { day, when, summary: e.summary, location: e.location };
+};
 ---
 <Section variant={variant} id="kalender">
-  {data.heading && <h2 data-tina-field={tinaField(data, 'heading')} class="text-3xl font-semibold mb-6">{data.heading}</h2>}
-  <div data-tina-field={tinaField(data, 'icalUrl')} class="calendar-block" data-ics={data.icalUrl ?? ''}>
-    <div class="calendar-grid" aria-hidden="true"></div>
-    <div class="calendar-events"></div>
-    <noscript>
-      <p>Kalendern kräver JavaScript. Se hela programmet hos Google Calendar.</p>
-    </noscript>
-  </div>
-  <style>
-    /* Scoped primitive styles; tokens come from global.css */
-    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 1.5rem; }
-    .calendar-grid button, .calendar-grid span { padding: 0.35rem 0; font-size: 0.85rem; text-align: center; }
-    .calendar-grid .cal-event-dot { display: block; width: 6px; height: 6px; border-radius: 9999px; margin: 2px auto 0; background: currentColor; opacity: 0.75; }
-    .calendar-events ul { list-style: none; margin: 0; padding: 0; }
-    .calendar-events li { border-left: 3px solid currentColor; opacity: 0.9; padding: 0.25rem 0.75rem; margin-bottom: 0.5rem; }
-  </style>
-  <script>
-    function pad(n) { return String(n).padStart(2, '0'); }
-    function fmtDate(dt) {
-      const y = dt.getUTCFullYear(), m = pad(dt.getUTCMonth() + 1), d = pad(dt.getUTCDate());
-      return `${y}${m}${d}`;
-    }
-    function parseIcsLineGroups(text) {
-      // unfold continuation lines
-      const lines = text.replace(/\r\n/g, '\n').replace(/\n /g, '');
-      const events = [];
-      let cur = null;
-      for (const line of lines.split('\n')) {
-        if (line.startsWith('BEGIN:VEVENT')) cur = {};
-        else if (line.startsWith('END:VEVENT')) { if (cur) events.push(cur); cur = null; }
-        else if (cur !== null && line.includes(':')) {
-          const idx = line.indexOf(':');
-          const key = line.slice(0, idx);
-          const val = line.slice(idx + 1);
-          if (key === 'DTSTART') cur.start = val;
-          else if (key === 'DTEND') cur.end = val;
-          else if (key === 'SUMMARY') cur.summary = val;
-          else if (key === 'LOCATION') cur.location = val;
-        }
-      }
-      return events;
-    }
-    function icsDateToJs(v) {
-      const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2}))?/.exec(v);
-      if (!m) return null;
-      if (!m[4]) return { date: new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), allDay: true };
-      const utc = v.endsWith('Z');
-      const [Y, Mo, D, H, Mi, S] = [Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])];
-      return { date: utc ? new Date(Date.UTC(Y, Mo, D, H, Mi, S)) : new Date(Y, Mo, D, H, Mi, S), allDay: false };
-    }
-    const ZONE = 'Europe/Stockholm';
-    const fmtDay = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short', timeZone: ZONE });
-    const fmtWeekday = new Intl.DateTimeFormat('sv-SE', { weekday: 'short' });
-    async function init(root) {
-      const icsUrl = root.getAttribute('data-ics');
-      if (!icsUrl) {
-        root.querySelector('.calendar-events').textContent = 'Ingen kalenderflöde är kopplad ännu.';
-        return;
-      }
-      try {
-        const res = await fetch(icsUrl, { cache: 'no-store' });
-        if (!res.ok) throw new Error(String(res.status));
-        const text = await res.text();
-        const events = parseIcsLineGroups(text)
-          .filter((e) => e.start)
-          .map((e) => ({ ...e, start: icsDateToJs(e.start)?.date ?? null, allDay: icsDateToJs(e.start)?.allDay }))
-          .filter((e) => e.start instanceof Date)
-          .sort((a, b) => a.start - b.start);
-        const now = new Date();
-        const upcoming = events.filter((e) => e.start >= now).slice(0, 25);
-        const listed = upcoming.length > 0 ? upcoming : events.slice(-25);
-        render(root, listed);
-      } catch (err) {
-        root.querySelector('.calendar-events').textContent = 'Kalendern kan inte hämtas just nu. Försök igen senare.';
-      }
-    }
-    function render(root, events) {
-      const byMonth = new Map();
-      for (const e of events) {
-        const key = `${e.start.getFullYear()}-${pad(e.start.getMonth() + 1)}`;
-        if (!byMonth.has(key)) byMonth.set(key, []);
-        byMonth.get(key).push(e);
-      }
-      const gridEl = root.querySelector('.calendar-grid');
-      const listEl = root.querySelector('.calendar-events');
-      // Keep it to the next month with events
-      const first = byMonth.keys().next();
-      if (first.done) { listEl.textContent = 'Inga kommande program ännu.'; return; }
-      const [y, m] = first.value.split('-').map(Number);
-      renderMonth(gridEl, y, m, events);
-      renderList(listEl, events);
-    }
-    function renderMonth(gridEl, y, m, events) {
-      gridEl.textContent = '';
-      const dayFmt = new Intl.DateTimeFormat('sv-SE', { weekday: 'short' });
-      for (let d = 0; d < 7; d++) {
-        const wd = dayFmt.format(new Date(2024, 4, 13 + d)); // 2024-05-13 is a Monday
-        const cell = document.createElement('span');
-        cell.textContent = wd;
-        cell.style.fontWeight = '600';
-        cell.style.opacity = '0.7';
-        gridEl.appendChild(cell);
-      }
-      const firstMonth = new Date(y, m - 1, 1);
-      const startDate = new Date(firstMonth);
-      startDate.setDate(firstMonth.getDate() - ((firstMonth.getDay() + 6) % 7));
-      for (let i = 0; i < 42; i++) {
-        const dt = new Date(startDate);
-        dt.setDate(startDate.getDate() + i);
-        const cell = document.createElement('span');
-        const inMonth = dt.getMonth() + 1 === m;
-        cell.textContent = inMonth ? String(dt.getDate()) : '';
-        if (!inMonth) cell.style.opacity = '0.25';
-        if (dt.toDateString() === new Date().toDateString()) {
-          cell.style.fontWeight = '700';
-          cell.style.textDecoration = 'underline';
-        }
-        if (events.some((e) => e.start.toDateString() === dt.toDateString()) && inMonth) {
-          const dot = document.createElement('span');
-          dot.className = 'cal-event-dot';
-          cell.appendChild(dot);
-        }
-        gridEl.appendChild(cell);
-      }
-    }
-    function renderList(listEl, events) {
-      listEl.textContent = '';
-      const ol = document.createElement('ul');
-      for (const e of events) {
-        const li = document.createElement('li');
-        const d = document.createElement('p');
-        d.style.fontWeight = '600';
-        d.style.margin = '0';
-        const when = e.allDay
-          ? fmtDay.format(e.start)
-          : `${fmtDay.format(e.start)} kl ${String(e.start.getHours()).padStart(2, '0')}:${String(e.start.getMinutes()).padStart(2, '0')}`;
-        d.textContent = `${fmtWeekday.format(e.start)} ${when}`;
-        const s = document.createElement('p');
-        s.style.margin = '0';
-        s.textContent = e.summary || '(ingen rubrik)';
-        li.appendChild(d);
-        li.appendChild(s);
-        ol.appendChild(li);
-      }
-      listEl.appendChild(ol);
-    }
-    document.querySelectorAll('.calendar-block').forEach(init);
-  </script>
+  {data.heading && <h2 data-tina-field={tinaField(data, 'heading')} class="mb-6 text-3xl font-semibold">{data.heading}</h2>}
+  {fetchNote && <p class="text-muted-foreground">{fetchNote}</p>}
+  {!fetchNote && (
+    <div data-tina-field={tinaField(data, 'icalUrl')}>
+      <table class="mb-8 w-full max-w-xl border-collapse text-center text-sm" role="presentation">
+        <thead>
+          <tr>
+            {weekdayHeaders.map((wd) => <th class="pb-2 font-semibold opacity-70">{wd.toLowerCase()}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {[0, 1, 2, 3, 4, 5].map((week) => (
+            <tr>
+              {gridCells.slice(week * 7, week * 7 + 7).map((cell) => {
+                const iso = cell.toISOString().slice(0, 10);
+                const inMonth = Number(iso.slice(5, 7)) === firstMonth.m;
+                const hasEvent = eventDays.has(iso);
+                const isToday = iso === localIso(new Date());
+                return (
+                  <td class={`p-2 ${inMonth ? '' : 'opacity-25'} ${isToday ? 'font-bold underline' : ''}`}>
+                    {inMonth && cell.getUTCDate()}
+                    {hasEvent && <span class="mx-auto mt-1 block size-1.5 rounded-full bg-primary opacity-75" />}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {events.length > 0 ? (
+        <ul class="list-none">
+          {events.map((e) => {
+            const label = eventLabel(e);
+            return (
+              <li class="mb-2 border-l-[3px] border-primary/60 pl-3 py-1">
+                <p class="font-semibold">{label.day} {label.when}</p>
+                <p>{label.summary}</p>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p class="text-muted-foreground">Inga kommande program hittades i flödet.</p>
+      )}
+    </div>
+  )}
 </Section>
