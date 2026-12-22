@@ -376,20 +376,51 @@ def export_page(ex: Exporter, row: WpRow) -> tuple[str, str, list[str]] | None:
     return path, frontmatter(meta), collect_upload_paths("\n".join(json.dumps(b) for b in blocks))
 
 
+def _norm(s: str) -> str:
+    return s.lower().replace("ä", "a").replace("å", "a").replace("ö", "o")
+
+
+def find_utsikrift_variant(pdf_path: str, ex: Exporter) -> str | None:
+    """Hitta utskrifts-PDF:n till en skärm-PDF via filnamnet (skarmversion <-> utskriftversion)."""
+    norm_name = os.path.basename(_norm(pdf_path))
+    if "skarmversion" not in norm_name and "utskriftversion" not in norm_name:
+        return None
+    # -1-suffixet (dubblett i uploads) tas bort så både XX.pdf och XX-1.pdf går att matcha
+    base = re.sub(r"(-\d+)?\.pdf$", "", norm_name)
+    marker = "skarmversion" if "skarmversion" in base else "utskriftversion"
+    other = "utskriftversion" if marker == "skarmversion" else "skarmversion"
+    other_base = base.replace(marker, other)
+    variants = {
+        UPLOADS_LOCAL_PREFIX + os.path.basename(g)
+        for g in ex.attachment_guid.values()
+        if g.lower().endswith(".pdf")
+        and re.sub(r"(-\d+)?\.pdf$", "", os.path.basename(_norm(g))) == other_base
+    }
+    return next(iter(sorted(variants)), None)
+
+
 def export_blog_post(ex: Exporter, row: WpRow) -> tuple[str, str, list[str]]:
     post_id = int(row[COL_ID])
     pdf_path = None
     content = row[COL_CONTENT].replace(UPLOADS_URL_PREFIX, UPLOADS_LOCAL_PREFIX)
+    post_pdfs = []
     for att_id, parent in ex.attachment_parent.items():
         if parent != post_id:
             continue
         guid = ex.attachment_guid.get(att_id, "")
         if guid.endswith(".pdf"):
-            pdf_path = UPLOADS_LOCAL_PREFIX + guid.split("uploads/")[-1]
-    if not pdf_path:
-        pdf_path = next(iter(collect_upload_paths(content)), None)
-        if pdf_path and not pdf_path.lower().endswith(".pdf"):
-            pdf_path = None
+            post_pdfs.append(UPLOADS_LOCAL_PREFIX + guid.split("uploads/")[-1])
+    pdf_path = next(iter(collect_upload_paths(content)), None)
+    if pdf_path and not pdf_path.lower().endswith(".pdf"):
+        pdf_path = None
+    if pdf_path:
+        post_pdfs.append(pdf_path)
+    if len(post_pdfs) > 1:
+        # föredra skärmversionen som huvud-PDF
+        screen = [p for p in post_pdfs if "skarmversion" in _norm(p) or "skärmversion" in p.lower()]
+        pdf_path = screen[0] if screen else post_pdfs[0]
+    elif post_pdfs:
+        pdf_path = post_pdfs[0]
     if not pdf_path:
         body = strip_tags(row[COL_EXCERPT]) or "Nyhetsbrevet publiceras nedan som nedladdningsbar fil i den gamla sajten."
         report(f"  [nyhetsbrev saknar pdf] {row[COL_SLUG]}")
@@ -406,6 +437,9 @@ def export_blog_post(ex: Exporter, row: WpRow) -> tuple[str, str, list[str]]:
     }
     if pdf_path:
         meta["pdf"] = pdf_path
+        utskrift = find_utsikrift_variant(pdf_path, ex)
+        if utskrift and utskrift != pdf_path:
+            meta["pdfUtskrift"] = utskrift
     path = os.path.join(REPO, "src", "content", "blog", f"{row[COL_SLUG]}.mdx")
     uploads = collect_upload_paths(body)
     return path, frontmatter(meta) + body + "\n", uploads
