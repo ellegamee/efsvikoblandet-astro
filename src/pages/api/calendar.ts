@@ -9,7 +9,7 @@ export const GET: APIRoute = async ({ request }) => {
   const url = new URL(request.url);
   const bust = url.searchParams.get('refresh') === '1';
 
-  const icalUrl = process.env.ICAL_URL;
+  const icalUrl = import.meta.env.ICAL_URL;
   if (!icalUrl) {
     return new Response(JSON.stringify({ error: 'Calendar feed unavailable' }), {
       status: 502,

@@ -5,6 +5,7 @@ import sitemap from '@astrojs/sitemap';
 import icon from 'astro-icon';
 import tina from '@tinacms/astro/integration';
 import { tinaAdminDevRedirect } from '@tinacms/astro/vite';
+import { envField as env_field } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 
 // Host-neutral: every content page prerenders to static HTML, and the one
@@ -56,6 +57,13 @@ export default defineConfig({
 	site: getSiteUrl(),
 	output: 'static',
 	adapter: await getAdapter(),
+	env: {
+		// Server-secret: läses via getSecret (astro:env) i API-rutterna.
+		// Lokalt från .env; på Cloudflare från worker-secret ICAL_URL.
+		schema: {
+			ICAL_URL: env_field.string({ context: 'server', access: 'secret', optional: true }),
+		},
+	},
 	redirects: { '/home': '/' },
 	integrations: [mdx(), sitemap(), icon(), tina()],
 	build: {
