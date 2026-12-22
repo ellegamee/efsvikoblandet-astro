@@ -12,18 +12,11 @@ export const calendarBlockSchema: Template = {
 			name: 'heading',
 			description: 'Valfri rubrik ovanför kalendern, t.ex. "På gång".',
 		},
-		{
-			type: 'string',
-			label: 'Google Calendar iCal-länk',
-			name: 'icalUrl',
-			description: 'Den hemliga iCal-adressen från Google Kalender (Inställningar → Integrera kalender → Hemlig iCal-adress).',
-		},
 	],
 	ui: {
 		defaultItem: {
 			background: 'light',
 			heading: 'På gång',
-			icalUrl: '',
 		},
 	},
 };
