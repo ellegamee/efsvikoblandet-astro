@@ -23,12 +23,29 @@ const { data } = Astro.props;
 				<div data-tina-field={tinaField(data, 'pubDate')} class="text-sm text-muted-foreground">
 					<FormattedDate date={new Date(data.pubDate)} />
 					{data.updatedDate && (
-						<span data-tina-field={tinaField(data, 'updatedDate')} class="italic"> · Last updated <FormattedDate date={new Date(data.updatedDate)} /></span>
+						<span data-tina-field={tinaField(data, 'updatedDate')} class="italic"> · Uppdaterad <FormattedDate date={new Date(data.updatedDate)} /></span>
 					)}
 				</div>
 			)}
 			{data.title && <h1 data-tina-field={tinaField(data, 'title')} class="mt-2 text-4xl font-semibold tracking-tight lg:text-5xl">{data.title}</h1>}
 		</div>
+		{data.pdf && (
+			<section aria-label="Nyhetsbrev som PDF" class="mb-8">
+				<div class="mb-2 text-center">
+					<a href={data.pdf} target="_blank" rel="noopener" class="text-lg font-medium text-primary underline">
+						Visa skärmversion
+					</a>
+				</div>
+				<object type="application/pdf" data={data.pdf} width="100%" height="700"
+					class="rounded-2xl border shadow-lg"
+					aria-label={`Förhandsvisning av ${data.title ?? "nyhetsbrevet"}`}>
+					<p>
+						Din webbläsare kan inte visa PDF:ar direkt.
+						<a href={data.pdf} class="text-primary underline">Ladda ner nyhetsbrevet</a> istället.
+					</p>
+				</object>
+			</section>
+		)}
 		{data.body && (
 			<div data-tina-field={tinaField(data, 'body')} class="prose prose-lg max-w-none">
 				<TinaMarkdown content={data.body} components={mdxComponents} />
