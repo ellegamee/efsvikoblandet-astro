@@ -1,0 +1,194 @@
+---
+// Calendar block. Renders an empty container; a client script fetches live
+// events from /api/calendar (6h-cached at the edge), falls back to the last
+// good localStorage copy, and otherwise shows a message with a .ics download
+// link. Content updates within 6h of changes to the source calendar — no
+// redeploy needed. ?refresh=1 in the page URL forces a fresh fetch.
+import Section from '../ui/Section.astro';
+import { tinaField } from '@tinacms/astro/tina-field';
+import type { PageBlock } from '../../lib/data';
+
+type CalendarData = Extract<PageBlock, Record<string, any> & { __typename: 'PageBlocksCalendar' }>;
+
+interface Props { data: CalendarData }
+
+const { data } = Astro.props;
+const variant = (data as Record<string, any>).background === 'navy' ? 'navy' : 'default';
+---
+<Section variant={variant} id="kalender">
+  {data.heading && <h2 data-tina-field={tinaField(data, 'heading')} class="mb-6 text-3xl font-semibold">{data.heading}</h2>}
+  <div data-calendar-container></div>
+</Section>
+
+<script>
+  import type { IcsEvent } from '../lib/calendar';
+
+  const CACHE_KEY = 'calendar:events';
+  const MAX_EVENTS = 25;
+
+  function cachedEvents(): IcsEvent[] | null {
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed?.events) && parsed.events.length > 0 ? parsed.events : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveEvents(events: IcsEvent[]): void {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ events, savedAt: Date.now() })); } catch { /* full or blocked storage — rendering still works */ }
+  }
+
+  function isoDay(d: Date): string {
+    const y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+    return `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  function eventStart(e: IcsEvent): Date { return new Date(e.start); }
+
+  function upcoming(events: IcsEvent[]): IcsEvent[] {
+    return events.filter((e) => eventStart(e) >= new Date()).sort((a, b) => eventStart(a).getTime() - eventStart(b).getTime()).slice(0, MAX_EVENTS);
+  }
+
+  function fmtDay(d: Date): string { return new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short' }).format(d); }
+  function fmtTime(d: Date): string { return new Intl.DateTimeFormat('sv-SE', { hour: '2-digit', minute: '2-digit' }).format(d); }
+  function fmtWeekday(d: Date): string { return new Intl.DateTimeFormat('sv-SE', { weekday: 'short' }).format(d); }
+
+  function eventLabel(e: IcsEvent): { day: string; when: string; summary: string; location: string } {
+    const d = eventStart(e);
+    return {
+      day: fmtWeekday(d),
+      when: e.allDay ? fmtDay(d) : `${fmtDay(d)} kl ${fmtTime(d)}`,
+      summary: e.summary,
+      location: e.location,
+    };
+  }
+
+  function gridCells(events: IcsEvent[]): Date[] {
+    const now = new Date();
+    const first = upcoming(events)[0] ?? { start: isoDay(now), allDay: true, summary: '', location: '' } as IcsEvent;
+    const firstStart = eventStart(first);
+    const firstOfMonth = new Date(firstStart.getFullYear(), firstStart.getMonth(), 1);
+    const gridStart = new Date(firstOfMonth);
+    gridStart.setDate(gridStart.getDate() - ((gridStart.getDay() + 6) % 7));
+    const cells: Date[] = [];
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(gridStart);
+      d.setDate(gridStart.getDate() + i);
+      cells.push(d);
+    }
+    return cells;
+  }
+
+  function el(tag: string, className = ''): HTMLElement {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    return node;
+  }
+
+  function renderEventList(events: IcsEvent[]): HTMLElement {
+    const list = el('ul', 'list-none');
+    for (const e of upcoming(events)) {
+      const label = eventLabel(e);
+      const li = el('li', 'mb-2 border-l-[3px] border-primary/60 pl-3 py-1');
+      const when = el('p', 'font-semibold');
+      when.textContent = `${label.day} ${label.when}`;
+      const summary = el('p');
+      summary.textContent = label.summary;
+      li.append(when, summary);
+      list.append(li);
+    }
+    return list;
+  }
+
+  function renderGrid(events: IcsEvent[]): HTMLElement {
+    const table = el('table', 'mb-8 w-full max-w-xl border-collapse text-center text-sm');
+    table.setAttribute('role', 'presentation');
+    const thead = el('thead');
+    const headRow = el('tr');
+    const weekdayFmt = new Intl.DateTimeFormat('sv-SE', { weekday: 'short', timeZone: 'UTC' });
+    for (const i of [0, 1, 2, 3, 4, 5, 6]) {
+      const th = el('th', 'pb-2 font-semibold opacity-70');
+      th.textContent = weekdayFmt.format(new Date(Date.UTC(2024, 4, 13 + i))).toLowerCase();
+      headRow.append(th);
+    }
+    thead.append(headRow);
+    table.append(thead);
+
+    const tbody = el('tbody');
+    const cells = gridCells(events);
+    const eventDays = new Set(upcoming(events).map((e) => isoDay(eventStart(e))));
+    for (let week = 0; week < 6; week++) {
+      const row = el('tr');
+      for (const cell of cells.slice(week * 7, week * 7 + 7)) {
+        const iso = isoDay(cell);
+        const inMonth = Number(iso.slice(5, 7)) === cell.getMonth() + 1;
+        const td = el('td', `p-2 ${inMonth ? '' : 'opacity-25'} ${iso === isoDay(new Date()) ? 'font-bold underline' : ''}`);
+        if (inMonth) td.append(document.createTextNode(String(cell.getDate())));
+        if (eventDays.has(iso)) {
+          const dot = el('span', 'mx-auto mt-1 block size-1.5 rounded-full bg-primary opacity-75');
+          td.append(dot);
+        }
+        row.append(td);
+      }
+      tbody.append(row);
+    }
+    table.append(tbody);
+    return table;
+  }
+
+  // Vid fel: tomt kalendernät (dagens månad) + röd banner med felmeddelande
+  // och nedladdningslänk till .ics-filen.
+  function renderFallback(container: HTMLElement): void {
+    renderEvents(container, []);
+    const banner = el('div', 'mb-6 rounded border border-destructive/40 bg-destructive/10 p-4 text-destructive');
+    const msg = el('p', 'font-semibold');
+    msg.textContent = 'Vi kunde inte ladda kalendern just nu.';
+    const link = el('a', 'underline font-semibold');
+    link.href = '/api/calendar.ics';
+    link.textContent = 'Ladda ner kalendern (.ics)';
+    banner.append(msg, link);
+    container.prepend(banner);
+  }
+
+  function renderEvents(container: HTMLElement, events: IcsEvent[]): void {
+    container.replaceChildren();
+    const withEvents = upcoming(events);
+    if (withEvents.length === 0) {
+      const none = el('p', 'text-muted-foreground');
+      none.textContent = 'Inga kommande program hittades i flödet.';
+      container.append(none);
+      return;
+    }
+    container.append(renderGrid(events), renderEventList(events));
+  }
+
+  function fetchUrl(bust: boolean): string {
+    return bust ? '/api/calendar?refresh=1' : '/api/calendar';
+  }
+
+  async function init(): Promise<void> {
+    const container = document.querySelector<HTMLElement>('[data-calendar-container]');
+    if (!container) return;
+    const bust = new URLSearchParams(window.location.search).get('refresh') === '1';
+
+    const cached = bust ? null : cachedEvents();
+    if (cached) renderEvents(container, cached);
+
+    try {
+      const res = await fetch(fetchUrl(bust));
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      const events: IcsEvent[] = Array.isArray(data.events) ? data.events : [];
+      saveEvents(events);
+      renderEvents(container, events);
+    } catch {
+      const stillCached = cachedEvents();
+      if (stillCached) renderEvents(container, stillCached);
+      else renderFallback(container);
+    }
+  }
+
+  void init();
+</script>

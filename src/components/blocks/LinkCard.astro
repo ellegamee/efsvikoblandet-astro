@@ -1,0 +1,34 @@
+---
+// LinkCard block — image tile with link, per the Hemsida.pdf "image buttons"
+// pattern (nyhetsbrev, map, program landing).
+import Section from '../ui/Section.astro';
+import { tinaField } from '@tinacms/astro/tina-field';
+import type { PageBlock } from '../../lib/data';
+
+type LinkCardItem = {
+	image?: string | null;
+	alt?: string | null;
+	title?: string | null;
+	link?: string | null;
+};
+type LinkCardData = Extract<PageBlock, { __typename: 'PageBlocksLinkcard' }>;
+
+interface Props { data: LinkCardData }
+
+const { data } = Astro.props;
+const items: LinkCardItem[] = (data.items ?? []).filter((i: LinkCardItem | null): i is LinkCardItem => i !== null);
+const variant = (data as Record<string, any>).background === 'navy' ? 'navy' : 'default';
+---
+<Section variant={variant}>
+  {data.heading && <h2 data-tina-field={tinaField(data, 'heading')} class="text-3xl font-semibold mb-6">{data.heading}</h2>}
+  <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 p-0 m-0 list-none">
+    {items.map((item) => (
+      <li data-tina-field={tinaField(item)} class="list-none">
+        <a href={item.link ?? '#'} class="linkcard block overflow-hidden rounded-2xl shadow-md hover:shadow-lg transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue">
+          {item.image && <img src={item.image} alt={item.alt ?? ''} class="aspect-video w-full object-cover" loading="lazy" decoding="async" width={640} height={360} />}
+          {item.title && <p class="p-4 text-center font-semibold">{item.title}</p>}
+        </a>
+      </li>
+    ))}
+  </ul>
+</Section>

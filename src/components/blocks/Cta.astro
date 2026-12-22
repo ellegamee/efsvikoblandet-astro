@@ -3,7 +3,6 @@ import Section from '../ui/Section.astro';
 import Button from '../ui/Button.astro';
 import Icon from '../ui/Icon.astro';
 import { tinaField } from '@tinacms/astro/tina-field';
-import OrbitRings from '../space/OrbitRings.astro';
 import type { CtaBlock } from '../../lib/data';
 
 interface Props { data: CtaBlock }
@@ -11,8 +10,7 @@ interface Props { data: CtaBlock }
 const { data } = Astro.props;
 const actions = (data.actions ?? []).filter(a => a !== null);
 ---
-<Section class="relative overflow-hidden">
-	<OrbitRings class="opacity-70" />
+<Section variant={(data.background === 'navy') ? 'navy' : 'default'} class="relative overflow-hidden">
 	<div class="relative text-center">
 		<h2 class="text-balance text-4xl font-semibold lg:text-5xl" data-tina-field={tinaField(data, 'title')}>{data.title}</h2>
 		<p class="mt-4 text-muted-foreground" data-tina-field={tinaField(data, 'description')}>{data.description}</p>

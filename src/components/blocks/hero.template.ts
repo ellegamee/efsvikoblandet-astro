@@ -1,10 +1,12 @@
 import type { Template } from 'tinacms';
+import { backgroundField } from './shared-style.fields';
 import type { Action } from '../../lib/data';
 
 export const heroBlockSchema: Template = {
 	name: 'hero',
 	label: 'Hero',
 	fields: [
+		{ ...backgroundField },
 		{ type: 'string', label: 'Headline', name: 'headline' },
 		{ type: 'string', label: 'Tagline', name: 'tagline' },
 		{
@@ -24,13 +26,11 @@ export const heroBlockSchema: Template = {
 				{ name: 'alt', label: 'Alt Text', type: 'string' },
 			],
 		},
-		{ type: 'boolean', label: 'Show starfield', name: 'starfield' },
 	],
 	ui: {
 		defaultItem: {
 			tagline: "Here's some text above the other text",
 			headline: 'Astro + TinaCMS, ready to ship',
-			starfield: true,
 		},
 	},
 };

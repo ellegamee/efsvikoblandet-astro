@@ -8,6 +8,9 @@ import { calloutBlockSchema } from '../../src/components/blocks/callout.template
 import { contentBlockSchema } from '../../src/components/blocks/content.template';
 import { videoBlockSchema } from '../../src/components/blocks/video.template';
 import { splitBlockSchema } from '../../src/components/blocks/split.template';
+import { calendarBlockSchema } from '../../src/components/blocks/calendar.template';
+import { bibelordBlockSchema } from '../../src/components/blocks/bibelord.template';
+import { linkcardBlockSchema } from '../../src/components/blocks/linkcard.template';
 
 export const PageCollection: Collection = {
 	name: 'page',
@@ -43,9 +46,12 @@ export const PageCollection: Collection = {
 				ctaBlockSchema,
 				contentBlockSchema,
 				testimonialBlockSchema,
-				videoBlockSchema,
-				splitBlockSchema,
-			],
+			videoBlockSchema,
+			splitBlockSchema,
+			calendarBlockSchema,
+			bibelordBlockSchema,
+			linkcardBlockSchema,
+		],
 		},
 	],
 };

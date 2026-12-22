@@ -1,10 +1,12 @@
 import type { Template } from 'tinacms';
+import { backgroundField } from './shared-style.fields';
 import type { FeatureItem } from '../../lib/data';
 
 export const featuresBlockSchema: Template = {
 	name: 'features',
 	label: 'Features',
 	fields: [
+		{ ...backgroundField },
 		{ type: 'string', label: 'Title', name: 'title' },
 		{ type: 'string', label: 'Description', name: 'description' },
 		{

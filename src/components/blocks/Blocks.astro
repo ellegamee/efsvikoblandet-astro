@@ -9,7 +9,9 @@ import Split from './Split.astro';
 import Stats from './Stats.astro';
 import Testimonial from './Testimonial.astro';
 import Video from './Video.astro';
-import ConstellationDivider from '../space/ConstellationDivider.astro';
+import Calendar from './Calendar.astro';
+import Bibelord from './Bibelord.astro';
+import LinkCard from './LinkCard.astro';
 import type { CmsPage } from '../../lib/data';
 
 interface Props {
@@ -19,7 +21,7 @@ interface Props {
 const { data } = Astro.props;
 const blocks = (data?.blocks ?? []).filter(b => b !== null);
 ---
-{blocks.map((block, i) => {
+{blocks.map((block) => {
 	const rendered = (() => {
 		switch (block.__typename) {
 			case 'PageBlocksCallout': return <Callout data={block} />;
@@ -31,12 +33,14 @@ const blocks = (data?.blocks ?? []).filter(b => b !== null);
 			case 'PageBlocksStats': return <Stats data={block} />;
 			case 'PageBlocksTestimonial': return <Testimonial data={block} />;
 			case 'PageBlocksVideo': return <Video data={block} />;
+			case 'PageBlocksCalendar': return <Calendar data={block} />;
+			case 'PageBlocksBibelord': return <Bibelord data={block} />;
+			case 'PageBlocksLinkcard': return <LinkCard data={block} />;
 		}
 	})();
 	return (
 		<>
 			<div data-tina-field={tinaField(block)}>{rendered}</div>
-			{i < blocks.length - 1 && <ConstellationDivider class="my-2 opacity-70" />}
 		</>
 	);
 })}

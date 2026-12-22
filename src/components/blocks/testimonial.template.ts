@@ -1,10 +1,12 @@
 import type { Template } from 'tinacms';
+import { backgroundField } from './shared-style.fields';
 import type { TestimonialItem } from '../../lib/data';
 
 export const testimonialBlockSchema: Template = {
 	name: 'testimonial',
 	label: 'Testimonial',
 	fields: [
+		{ ...backgroundField },
 		{ type: 'string', label: 'Title', name: 'title' },
 		{ type: 'string', label: 'Description', name: 'description', ui: { component: 'textarea' } },
 		{

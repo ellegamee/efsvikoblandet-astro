@@ -41,6 +41,18 @@ export const BlogCollection: Collection = {
       type: "image",
     },
     {
+      type: "string",
+      name: "pdf",
+      label: "PDF skärmversion",
+      description: "Sökväg till nyhetsbrevets PDF för skärm, t.ex. /wp-content/uploads/Nyhetsbrev-december-2024.pdf",
+    },
+    {
+      type: "string",
+      name: "pdfUtskrift",
+      label: "PDF utskriftversion",
+      description: "Sökväg till utskriftsvänlig PDF (kan lämnas tomt om det bara finns en version).",
+    },
+    {
       type: "rich-text",
       name: "body",
       label: "Body",

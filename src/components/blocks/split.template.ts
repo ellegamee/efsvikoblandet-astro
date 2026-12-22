@@ -1,10 +1,12 @@
 import type { Template } from 'tinacms';
+import { backgroundField } from './shared-style.fields';
 import type { Action } from '../../lib/data';
 
 export const splitBlockSchema: Template = {
 	name: 'split',
 	label: 'Split (Text + Image)',
 	fields: [
+		{ ...backgroundField },
 		{ type: 'string', label: 'Title', name: 'title' },
 		{ type: 'rich-text', label: 'Body', name: 'body' },
 		{
