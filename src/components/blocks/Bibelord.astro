@@ -1,0 +1,27 @@
+---
+// Bibelord block — "Dagens bibelord" via bibeln.se syndication.
+// The external script writes its widget into a container; isolated so a
+// failing external script can never block the rest of the page.
+import Section from '../ui/Section.astro';
+import { tinaField } from '@tinacms/astro/tina-field';
+import type { PageBlock } from '../../lib/data';
+
+type BibelordData = Extract<PageBlock, Record<string, any> & { __typename: 'PageBlocksBibelord' }>;
+
+interface Props { data: BibelordData }
+
+const { data } = Astro.props;
+const variant = (data as Record<string, any>).background === 'navy' ? 'navy' : 'default';
+---
+<Section variant={variant}>
+  {data.heading && <h2 data-tina-field={tinaField(data, 'heading')} class="text-3xl font-semibold text-center mb-6">{data.heading}</h2>}
+  <div class="bibelord-block" data-tina-field={tinaField(data, 'heading')} />
+  <script>
+    document.querySelectorAll('.bibelord-block').forEach((el) => {
+      const s = document.createElement('script');
+      s.src = '//www.bibeln.se/pren/syndikering.jsp';
+      s.async = true;
+      el.appendChild(s);
+    });
+  </script>
+</Section>

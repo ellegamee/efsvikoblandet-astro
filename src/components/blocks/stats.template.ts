@@ -1,10 +1,12 @@
 import type { Template } from 'tinacms';
+import { backgroundField } from './shared-style.fields';
 import type { StatItem } from '../../lib/data';
 
 export const statsBlockSchema: Template = {
 	name: 'stats',
 	label: 'Stats',
 	fields: [
+		{ ...backgroundField },
 		{ type: 'string', label: 'Title', name: 'title' },
 		{ type: 'string', label: 'Description', name: 'description' },
 		{

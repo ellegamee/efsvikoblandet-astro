@@ -18,6 +18,13 @@
 
 @theme inline {
 	--font-sans: 'Inter Variable', 'Inter Fallback', system-ui, sans-serif;
+	/* EFS brand palette (Hemsida.pdf / efs.nu) */
+	--color-navy: #1c3150;
+	--color-navy-deep: #203351;
+	--color-blue: #17428c;
+	--color-sky: #82cff5;
+	--color-sand: #f6f4f2;
+	--color-rust: #d24e38;
 	--radius-sm: calc(var(--radius) - 4px);
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-lg: var(--radius);
@@ -49,14 +56,15 @@
 
 :root {
 	--radius: 0.625rem;
-	--background: oklch(0.99 0.004 285);
-	--foreground: oklch(0.20 0.03 285);
-	--card: oklch(1 0.002 285);
-	--card-foreground: oklch(0.20 0.03 285);
-	--popover: oklch(1 0.002 285);
-	--popover-foreground: oklch(0.20 0.03 285);
-	--primary: oklch(0.57 0.198 37);
-	--primary-foreground: oklch(0.99 0.005 285);
+	/* EFS theme: off-white background, navy text, royal-blue primary. */
+	--background: #f6f4f2;
+	--foreground: #1c3150;
+	--card: #ffffff;
+	--card-foreground: #1c3150;
+	--popover: #ffffff;
+	--popover-foreground: #1c3150;
+	--primary: #17428c;
+	--primary-foreground: #ffffff;
 	--secondary: oklch(0.96 0.01 285);
 	--secondary-foreground: oklch(0.30 0.04 285);
 	--muted: oklch(0.96 0.01 285);
@@ -75,8 +83,9 @@
 }
 
 .dark {
-	--background: oklch(0.16 0.02 285);
-	--foreground: oklch(0.95 0.012 285);
+	/* Dark variant = inverse: navy background, off-white text. */
+	--background: #1c3150;
+	--foreground: #f6f4f2;
 	--card: oklch(0.21 0.025 285);
 	--card-foreground: oklch(0.95 0.012 285);
 	--popover: oklch(0.21 0.025 285);

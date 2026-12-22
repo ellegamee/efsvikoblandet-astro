@@ -8,7 +8,7 @@ interface Props { data: CalloutBlock }
 
 const { data } = Astro.props;
 ---
-<Section class="py-6">
+<Section class="py-6"variant={(data.background === 'navy') ? 'navy' : 'default'}>
 	{data.url ? (
 		<a href={data.url} data-tina-field={tinaField(data, 'url')} class="hover:bg-background bg-muted group mx-auto flex w-fit items-center gap-4 rounded-full border p-1 pl-4 shadow-md transition-colors duration-300">
 			<span data-tina-field={tinaField(data, 'text')} class="text-foreground text-sm">{data.text}</span>

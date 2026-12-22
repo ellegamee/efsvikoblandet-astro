@@ -13,7 +13,7 @@ interface Props { data: HeroBlock }
 const { data } = Astro.props;
 const actions = (data.actions ?? []).filter(a => a !== null);
 ---
-<Section class="relative overflow-hidden">
+<Section variant={(data.background === 'navy') ? 'navy' : 'default'} class="relative overflow-hidden">
 	<Aurora />
 	{data.starfield !== false && <Starfield count={70} class="text-foreground/20" />}
 	<div class="relative text-center sm:mx-auto lg:mr-auto">
