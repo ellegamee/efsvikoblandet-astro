@@ -1,0 +1,120 @@
+---
+// Kommande program block. Client script fetches /api/calendar, takes the next
+// N events and renders each through an editor-configurable HTML template with
+// [title] and [when] placeholders. Falls back to localStorage data; otherwise
+// shows an error banner with a .ics download link.
+import Section from '../ui/Section.astro';
+import { tinaField } from '@tinacms/astro/tina-field';
+import type { PageBlock } from '../../lib/data';
+
+type UpcomingData = Extract<PageBlock, Record<string, any> & { __typename: 'PageBlocksUpcoming' }>;
+
+interface Props { data: UpcomingData }
+
+const { data } = Astro.props;
+const block = data as Record<string, any>;
+const variant = block.background === 'navy' ? 'navy' : 'default';
+const count = Number.isFinite(Number(block.count)) ? Math.max(1, Math.min(50, Number(block.count))) : 5;
+const itemTemplate = typeof block.itemTemplate === 'string' && block.itemTemplate.trim()
+  ? block.itemTemplate
+  : '<h3>[title]</h3><p><strong>[when]</strong></p>';
+---
+<Section variant={variant} id="kommande-program">
+  {block.heading && <h2 data-tina-field={tinaField(data, 'heading')} class="mb-6 text-3xl font-semibold">{block.heading}</h2>}
+  <div data-upcoming-container data-count={count} data-template={itemTemplate}></div>
+</Section>
+
+<script>
+  import type { IcsEvent } from '../../lib/calendar';
+  import { cachedEvents, saveEvents, calendarUrl, shouldBust } from '../../lib/calendar-client';
+
+  function startOf(e: IcsEvent): Date { return new Date(e.start); }
+
+  function future(events: IcsEvent[]): IcsEvent[] {
+    return events.filter((e) => startOf(e) >= new Date()).sort((a, b) => startOf(a).getTime() - startOf(b).getTime());
+  }
+
+  function fmtDay(d: Date): string { return new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short' }).format(d); }
+  function fmtTime(d: Date): string { return new Intl.DateTimeFormat('sv-SE', { hour: '2-digit', minute: '2-digit' }).format(d); }
+  function fmtWeekday(d: Date): string { return new Intl.DateTimeFormat('sv-SE', { weekday: 'short' }).format(d); }
+
+  function when(e: IcsEvent): string {
+    const s = startOf(e);
+    if (e.allDay) return `${fmtWeekday(s)} ${fmtDay(s)}`;
+    const endText = e.end ? ` – ${fmtTime(new Date(e.end))}` : '';
+    return `${fmtWeekday(s)} ${fmtDay(s)} kl ${fmtTime(s)}${endText}`;
+  }
+
+  // Feed-innehållet är användargenererat — escapa det innan det stoppas in
+  // i editornskontrollerad HTML-struktur.
+  function escapeHtml(value: string): string {
+    return value.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  }
+
+  function fill(template: string, e: IcsEvent): string {
+    return template
+      .split('[title]').join(escapeHtml(e.summary ?? ''))
+      .split('[when]').join(escapeHtml(when(e)));
+  }
+
+  function el(tag: string, className = ''): HTMLElement {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    return node;
+  }
+
+  function renderList(container: HTMLElement, events: IcsEvent[]): void {
+    const count = Number(container.dataset.count ?? '5') || 5;
+    const template = container.dataset.template ?? '';
+    container.replaceChildren();
+    const upcoming = future(events).slice(0, count);
+    if (upcoming.length === 0) {
+      const none = el('p', 'text-muted-foreground');
+      none.textContent = 'Inga kommande program hittades i flödet.';
+      container.append(none);
+      return;
+    }
+    const list = el('div', 'flex flex-col items-center gap-4 text-center');
+    for (const event of upcoming) {
+      const item = el('div', 'upcoming-event max-w-prose');
+      item.innerHTML = fill(template, event);
+      list.append(item);
+    }
+    container.append(list);
+  }
+
+  function renderBanner(container: HTMLElement): void {
+    const banner = el('div', 'mb-6 max-w-prose rounded border border-destructive/40 bg-destructive/10 p-4 text-destructive');
+    const msg = el('p', 'font-semibold');
+    msg.textContent = 'Vi kunde inte ladda kalendern just nu.';
+    const link = el('a', 'underline font-semibold');
+    link.href = '/api/calendar.ics';
+    link.textContent = 'Ladda ner kalendern (.ics)';
+    banner.append(msg, link);
+    container.replaceChildren(banner);
+  }
+
+  async function init(): Promise<void> {
+    const container = document.querySelector<HTMLElement>('[data-upcoming-container]');
+    if (!container) return;
+    const bust = shouldBust();
+
+    const cached = bust ? null : cachedEvents();
+    if (cached) renderList(container, cached);
+
+    try {
+      const res = await fetch(calendarUrl(bust));
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      const events: IcsEvent[] = Array.isArray(data.events) ? data.events : [];
+      saveEvents(events);
+      renderList(container, events);
+    } catch {
+      const stillCached = cachedEvents();
+      if (stillCached) renderList(container, stillCached);
+      else renderBanner(container);
+    }
+  }
+
+  void init();
+</script>

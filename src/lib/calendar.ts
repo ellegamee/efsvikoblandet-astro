@@ -4,6 +4,7 @@
 
 export interface IcsEvent {
   start: string; // ISO 8601 (UTC), from DTSTART
+  end: string | null; // ISO 8601 (UTC), from DTEND; null när allDay eller saknas
   allDay: boolean;
   summary: string;
   location: string;
@@ -27,14 +28,24 @@ export function icsDate(value: string): { date: Date; allDay: boolean } | null {
 
 export function parseIcs(ics: string): IcsEvent[] {
   const events: IcsEvent[] = [];
-  let summary = '', start: string | null = null, location = '';
+  let summary = '', start: string | null = null, end: string | null = null, location = '';
   for (const line of unfold(ics)) {
     if (line.startsWith('BEGIN:VEVENT')) {
-      summary = ''; start = null; location = '';
+      summary = ''; start = null; end = null; location = '';
     } else if (line.startsWith('END:VEVENT')) {
       const parsed = start ? icsDate(start) : null;
-      if (parsed) events.push({ start: parsed.date.toISOString(), allDay: parsed.allDay, summary: summary || '(ingen rubrik)', location });
+      if (parsed) {
+        const endDate = end ? icsDate(end) : null;
+        events.push({
+          start: parsed.date.toISOString(),
+          end: endDate?.date.toISOString() ?? null,
+          allDay: parsed.allDay,
+          summary: summary || '(ingen rubrik)',
+          location,
+        });
+      }
     } else if (line.startsWith('DTSTART:')) start = line.slice(8);
+    else if (line.startsWith('DTEND:')) end = line.slice(6);
     else if (line.startsWith('SUMMARY:')) summary = line.slice(8);
     else if (line.startsWith('LOCATION:')) location = line.slice(9);
   }

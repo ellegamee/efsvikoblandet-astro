@@ -9,6 +9,7 @@ import { contentBlockSchema } from '../../src/components/blocks/content.template
 import { videoBlockSchema } from '../../src/components/blocks/video.template';
 import { splitBlockSchema } from '../../src/components/blocks/split.template';
 import { calendarBlockSchema } from '../../src/components/blocks/calendar.template';
+import { upcomingBlockSchema } from '../../src/components/blocks/upcoming.template';
 import { bibelordBlockSchema } from '../../src/components/blocks/bibelord.template';
 import { linkcardBlockSchema } from '../../src/components/blocks/linkcard.template';
 
@@ -49,6 +50,7 @@ export const PageCollection: Collection = {
 			videoBlockSchema,
 			splitBlockSchema,
 			calendarBlockSchema,
+			upcomingBlockSchema,
 			bibelordBlockSchema,
 			linkcardBlockSchema,
 		],

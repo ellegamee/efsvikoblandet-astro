@@ -29,8 +29,10 @@ blocks:
         link: /kalender
     _template: linkcard
   - background: light
-    heading: På gång
-    _template: calendar
+    heading: Kommande program
+    count: 5
+    itemTemplate: '<h3>[title]</h3><p><strong>[when]</strong></p>'
+    _template: upcoming
   - background: light
     heading: Dagens bibelord
     _template: bibelord

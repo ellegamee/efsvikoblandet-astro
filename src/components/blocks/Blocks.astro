@@ -10,6 +10,7 @@ import Stats from './Stats.astro';
 import Testimonial from './Testimonial.astro';
 import Video from './Video.astro';
 import Calendar from './Calendar.astro';
+import Upcoming from './Upcoming.astro';
 import Bibelord from './Bibelord.astro';
 import LinkCard from './LinkCard.astro';
 import type { CmsPage } from '../../lib/data';
@@ -34,6 +35,7 @@ const blocks = (data?.blocks ?? []).filter(b => b !== null);
 			case 'PageBlocksTestimonial': return <Testimonial data={block} />;
 			case 'PageBlocksVideo': return <Video data={block} />;
 			case 'PageBlocksCalendar': return <Calendar data={block} />;
+			case 'PageBlocksUpcoming': return <Upcoming data={block} />;
 			case 'PageBlocksBibelord': return <Bibelord data={block} />;
 			case 'PageBlocksLinkcard': return <LinkCard data={block} />;
 		}
