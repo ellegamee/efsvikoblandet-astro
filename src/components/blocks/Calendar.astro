@@ -237,5 +237,7 @@ const variant = (data as Record<string, any>).background === 'navy' ? 'navy' : '
     }
   }
 
-  void init();
+  // ClientRouter (SPA-routing) swappar DOM on navigation; module scripts only
+  // execute once, so re-run init on every page display (initial load included).
+  document.addEventListener('astro:page-load', () => { void init(); });
 </script>

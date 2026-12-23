@@ -116,5 +116,7 @@ const itemTemplate = typeof block.itemTemplate === 'string' && block.itemTemplat
     }
   }
 
-  void init();
+  // ClientRouter (SPA-routing) swappar DOM on navigation; module scripts only
+  // execute once, so re-run init on every page display (initial load included).
+  document.addEventListener('astro:page-load', () => { void init(); });
 </script>
