@@ -88,6 +88,16 @@ http:
       ruleSyntax: v3
       tls: true
 
+    efsvik-tina-ddevsite-media:
+      entrypoints:
+        - http-443
+        - http-80
+      rule: Host(`efsvikbolandet-astro.ddev.site`) && PathPrefix(`/media`)
+      priority: 10000
+      service: efsvik-tina-4001
+      ruleSyntax: v3
+      tls: true
+
   services:
     efsvik-astro-4321:
       loadbalancer:
