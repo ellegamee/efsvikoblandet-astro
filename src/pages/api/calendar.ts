@@ -13,7 +13,7 @@ export const GET: APIRoute = async ({ request }) => {
   if (!icalUrl) {
     return new Response(JSON.stringify({ error: 'Calendar feed unavailable' }), {
       status: 502,
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
     });
   }
 
@@ -22,12 +22,12 @@ export const GET: APIRoute = async ({ request }) => {
     if (!res.ok) throw new Error(String(res.status));
     const events = parseIcs(await res.text());
     return new Response(JSON.stringify({ events }), {
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': bust ? 'no-store' : CACHE_HEADER },
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': bust ? 'no-store' : CACHE_HEADER }
     });
   } catch {
     return new Response(JSON.stringify({ error: 'Calendar feed unavailable' }), {
       status: 502,
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
     });
   }
 };

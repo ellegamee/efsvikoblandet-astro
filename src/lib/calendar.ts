@@ -28,10 +28,16 @@ export function icsDate(value: string): { date: Date; allDay: boolean } | null {
 
 export function parseIcs(ics: string): IcsEvent[] {
   const events: IcsEvent[] = [];
-  let summary = '', start: string | null = null, end: string | null = null, location = '';
+  let summary = '';
+  let start: string | null = null;
+  let end: string | null = null;
+  let location = '';
   for (const line of unfold(ics)) {
     if (line.startsWith('BEGIN:VEVENT')) {
-      summary = ''; start = null; end = null; location = '';
+      summary = '';
+      start = null;
+      end = null;
+      location = '';
     } else if (line.startsWith('END:VEVENT')) {
       const parsed = start ? icsDate(start) : null;
       if (parsed) {
@@ -41,7 +47,7 @@ export function parseIcs(ics: string): IcsEvent[] {
           end: endDate?.date.toISOString() ?? null,
           allDay: parsed.allDay,
           summary: summary || '(ingen rubrik)',
-          location,
+          location
         });
       }
     } else if (line.startsWith('DTSTART:')) start = line.slice(8);

@@ -15,7 +15,11 @@ export function cachedEvents(): IcsEvent[] | null {
 }
 
 export function saveEvents(events: IcsEvent[]): void {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ events, savedAt: Date.now() })); } catch { /* full/blocked storage — rendering still works */ }
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ events, savedAt: Date.now() }));
+  } catch {
+    /* full/blocked storage — rendering still works */
+  }
 }
 
 export function calendarUrl(bust: boolean): string {

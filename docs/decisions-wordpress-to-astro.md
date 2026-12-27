@@ -15,14 +15,14 @@ Källa till fakta: UpdraftPlus-backup analyserad i `updraft/` (gitignored), inve
 
 ## Beslut
 
-| # | Beslut | Val | Alternativ som avvisats |
-|---|---|---|---|
-| 1 | Designapproach | A — tema/blocksidor först, validerat mot verklig innehållsinventering | B (innehåll först), C (parallella spår) |
-| 2 | Datakälla | UpdraftPlus-backup redan analyserad (klar) | Live WP REST-export |
-| 3 | Framtida evenemang | Allt via Google Calendar (iCal) | Migrera 2 719 interna event (raderas med WP) |
-| 4 | Lobby-visning | Ej i bruk → hoppas över | Bygga event-visning som island |
-| 5 | WPForms / Newsletter-plugin | Hoppas över | Återuppbygga formulär |
-| 6 | Kalender | Nytt Calendar-block, iCal, React island | Eget event-CPT i Tina |
-| 7 | Redaktörsgrupp | Icke-tekniska redaktörer via Tina | Git-baserad arbetsflow |
-| 8 | Domän vid lansering | WordPress tas bort helt, Astro/Tina tar över domänen | Parallell drift |
-| 9 | Ny designidentitet | Samma identitet som Hemsida.pdf/efs.nu — blå bakgrund, men anpassad till existerande blocksystem | Piksel-perfekt kopia av WP |
+| #   | Beslut                      | Val                                                                                              | Alternativ som avvisats                      |
+| --- | --------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| 1   | Designapproach              | A — tema/blocksidor först, validerat mot verklig innehållsinventering                            | B (innehåll först), C (parallella spår)      |
+| 2   | Datakälla                   | UpdraftPlus-backup redan analyserad (klar)                                                       | Live WP REST-export                          |
+| 3   | Framtida evenemang          | Allt via Google Calendar (iCal)                                                                  | Migrera 2 719 interna event (raderas med WP) |
+| 4   | Lobby-visning               | Ej i bruk → hoppas över                                                                          | Bygga event-visning som island               |
+| 5   | WPForms / Newsletter-plugin | Hoppas över                                                                                      | Återuppbygga formulär                        |
+| 6   | Kalender                    | Nytt Calendar-block, iCal, React island                                                          | Eget event-CPT i Tina                        |
+| 7   | Redaktörsgrupp              | Icke-tekniska redaktörer via Tina                                                                | Git-baserad arbetsflow                       |
+| 8   | Domän vid lansering         | WordPress tas bort helt, Astro/Tina tar över domänen                                             | Parallell drift                              |
+| 9   | Ny designidentitet          | Samma identitet som Hemsida.pdf/efs.nu — blå bakgrund, men anpassad till existerande blocksystem | Piksel-perfekt kopia av WP                   |
